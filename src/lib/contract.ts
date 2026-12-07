@@ -31,10 +31,12 @@ export async function writeContract(expectedAddress: string) {
   return { ...connection, contract: new Contract(CONTRACT_ADDRESS, ABI, connection.signer) };
 }
 export const friendlyError = (error: unknown): string => {
-  const e = error as { code?: string | number; shortMessage?: string; message?: string };
+  const e = error as { code?: string | number; reason?: string; shortMessage?: string; message?: string };
   if (e.code === 'ACTION_REJECTED' || e.code === 4001) return 'Permintaan dibatalkan di dompet. Anda dapat mencoba lagi.';
   if (e.code === 'INSUFFICIENT_FUNDS') return 'Saldo Sepolia ETH belum cukup untuk jumlah donasi dan gas.';
   if (e.code === -32002) return 'Ada permintaan MetaMask yang masih menunggu. Buka MetaMask dan selesaikan permintaan tersebut.';
   if (e.code === 4200 || e.code === -32601) return 'Wallet ini belum mendukung pemilihan akun. Buka MetaMask dan hubungkan akun yang diinginkan melalui izin situs.';
+  const raw = `${e.reason || ''} ${e.shortMessage || ''} ${e.message || ''}`;
+  if (raw.includes('Funding still active')) return 'Kontrak Sepolia yang terpasang masih memakai versi lama yang mengunci pencairan hingga target atau batas waktu berakhir. Deploy ulang contracts/Crowdfunding.sol versi terbaru untuk mencairkan kapan saja.';
   return e.shortMessage || e.message || 'Terjadi kesalahan. Silakan coba lagi.';
 };

@@ -330,6 +330,16 @@ export const english: Record<string, string> = {
   'Integrasi Sepolia belum dikonfigurasi.': 'Sepolia integration is not configured.',
   'Metadata belum tersimpan. Transaksi tetap aman; coba simpan metadata kembali.': 'Campaign details were not saved. Your transaction is safe; try saving the details again.',
   'Riwayat transaksi belum dapat dimuat.': 'Transaction history could not be loaded.',
+  'Riwayat pencairan belum dapat dimuat.': 'Withdrawal history could not be loaded.',
+  'Riwayat pencairan': 'Withdrawal history',
+  'Cairkan bertahap': 'Staged withdrawal',
+  'Jumlah pencairan (ETH)': 'Withdrawal amount (ETH)',
+  'Masukkan nominal yang ingin dicairkan kapan saja. Sisa dana tetap berada di smart contract.': 'Enter the amount you want to withdraw at any time. Remaining funds stay in the smart contract.',
+  'Belum ada saldo kampanye yang tersedia untuk dicairkan.': 'No campaign balance is currently available for withdrawal.',
+  'Pembuat dapat mencairkan dana secara bertahap kapan saja selama saldo tersedia, tanpa harus menunggu target tercapai atau batas waktu berakhir. Donasi tidak dapat dikembalikan.': 'Creators can withdraw funds in stages at any time while balance is available, without waiting for the goal or deadline. Donations cannot be refunded.',
+  'Hanya pembuat kampanye yang dapat menarik dana. Pencairan bertahap diperbolehkan kapan saja selama saldo tersedia, tanpa harus menunggu target tercapai atau batas waktu berakhir. Setiap pencairan tercatat publik dan tidak ada mekanisme pengembalian donasi.': 'Only campaign creators can withdraw funds. Staged withdrawals are allowed at any time while balance is available, without waiting for the goal or deadline. Every withdrawal is public and donations cannot be refunded.',
+  'Hanya pembuat yang dapat mencairkan dana secara bertahap kapan saja selama saldo tersedia, tanpa harus menunggu target tercapai atau batas waktu berakhir. Setiap pencairan memiliki TxHash publik. Donasi tidak dapat dikembalikan.': 'Only the creator can withdraw funds in stages at any time while balance is available, without waiting for the goal or deadline. Every withdrawal has a public transaction hash. Donations cannot be refunded.',
+  'Kontrak Sepolia yang terpasang masih memakai versi lama yang mengunci pencairan hingga target atau batas waktu berakhir. Deploy ulang contracts/Crowdfunding.sol versi terbaru untuk mencairkan kapan saja.': 'The currently deployed Sepolia contract still enforces the old rule (waiting for the goal or deadline). Redeploy the updated contracts/Crowdfunding.sol to enable withdrawals at any time.',
 };
 
 export function translate(language: Language, text: string): string {

@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 /// @title RuangBaik — direct crowdfunding on Ethereum Sepolia
-/// @notice Creators may withdraw partially once the goal is reached OR the deadline ends.
+/// @notice Creators may withdraw available campaign funds partially or in full at any time.
 /// Funds remain with the creator even if the goal is not reached; no refunds.
 contract Crowdfunding {
     struct Campaign { address creator; uint256 target; uint256 deadline; uint256 raised; uint256 withdrawn; }
@@ -33,7 +33,6 @@ contract Crowdfunding {
         Campaign storage c = campaigns[id];
         require(msg.sender == c.creator, "Only creator");
         require(amount > 0, "Amount must be positive");
-        require(block.timestamp >= c.deadline || c.raised >= c.target, "Funding still active");
         require(amount <= c.raised - c.withdrawn, "Insufficient campaign balance");
         c.withdrawn += amount;
         (bool sent,) = payable(c.creator).call{value: amount}("");
