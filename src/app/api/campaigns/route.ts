@@ -13,7 +13,9 @@ export async function GET() {
   try {
     const rows = await db().select({ campaign: campaignMetadata, registeredName: users.name }).from(campaignMetadata).leftJoin(users, eq(campaignMetadata.creatorAddress, users.walletAddress));
     const { contract } = await blockchain();
-    const campaigns = await Promise.all(rows.map(async ({ campaign: row, registeredName }) => {
+    const count = Number(await contract.campaignCount());
+    const validRows = rows.filter(({ campaign: row }) => /^\d+$/.test(row.id) && Number(row.id) < count);
+    const campaigns = await Promise.all(validRows.map(async ({ campaign: row, registeredName }) => {
       const c = await contract.getCampaignDetails(row.id);
       return { id: row.id, title: row.title, description: row.description, category: row.category, image: row.imageUrl, location: row.location, creator: c.creator, organizer: row.organizer, registeredName, target: formatEther(c.target), raised: formatEther(c.raised), withdrawn: formatEther(c.withdrawn), deadline: new Date(Number(c.deadline) * 1000).toISOString(), donations: [], withdrawals: [], creationBlock: row.creationBlock };
     }));
@@ -52,7 +54,11 @@ export async function POST(request: Request) {
     if (verifyMessage(metadataMessage(transactionHash, metadata, CONTRACT_ADDRESS), signature).toLowerCase() !== creator) return NextResponse.json({ error: 'Tanda tangan harus berasal dari pembuat kampanye.' }, { status: 403 });
     await db().transaction(async tx => {
       await tx.insert(users).values({ walletAddress: creator, name: metadata.organizer }).onConflictDoNothing();
-      await tx.insert(campaignMetadata).values({ id: String(event.args.campaignId), creatorAddress: creator, title: metadata.title, description: metadata.description, imageUrl: metadata.image, category: metadata.category, location: metadata.location, organizer: metadata.organizer, creationBlock: receipt.blockNumber, transactionHash }).onConflictDoNothing();
+      const values = { id: String(event.args.campaignId), creatorAddress: creator, title: metadata.title, description: metadata.description, imageUrl: metadata.image, category: metadata.category, location: metadata.location, organizer: metadata.organizer, creationBlock: receipt.blockNumber, transactionHash };
+      await tx.insert(campaignMetadata).values(values).onConflictDoUpdate({
+        target: campaignMetadata.id,
+        set: { ...values, createdAt: new Date() },
+      });
     });
     return NextResponse.json({ id: String(event.args.campaignId) }, { status: 201 });
   } catch (error) {
