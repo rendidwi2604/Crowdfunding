@@ -5,6 +5,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Che
 import { formatEther, parseEther } from 'ethers';
 import { type Campaign, type Donation, type Withdrawal, categories, daysLeft, eth, progress, shortAddress, amountSchema, campaignFormSchema, metadataSchema } from '@/lib/campaigns';
 import { connectWallet, CONTRACT_ADDRESS, friendlyError, writeContract } from '@/lib/contract';
+import { getMetaMaskProvider, type WalletProvider } from '@/lib/wallet';
 import { metadataMessage, profileMessage } from '@/lib/signature';
 import { Logo, Flower, Arrow, Reveal, Modal, Photo } from './ui';
 import { LandingSections } from './sections';
@@ -85,18 +86,27 @@ export function RuangBaik() {
         return () => clearTimeout(timer);
     }, [notice]);
     useEffect(() => {
-        const provider = window.ethereum;
+        let activeProvider: WalletProvider | undefined;
+        let cancelled = false;
         const changed = () => {
             if (wallet) {
                 setWallet(null);
                 toast('Akun atau jaringan berubah. Hubungkan kembali dompet Anda.');
             }
         };
-        provider?.on?.('accountsChanged', changed);
-        provider?.on?.('chainChanged', changed);
-        return () => { provider?.removeListener?.('accountsChanged', changed); provider?.removeListener?.('chainChanged', changed); };
+        getMetaMaskProvider().then(p => {
+            if (cancelled || !p) return;
+            activeProvider = p;
+            activeProvider.on?.('accountsChanged', changed);
+            activeProvider.on?.('chainChanged', changed);
+        });
+        return () => {
+            cancelled = true;
+            activeProvider?.removeListener?.('accountsChanged', changed);
+            activeProvider?.removeListener?.('chainChanged', changed);
+        };
     }, [wallet, toast]);
-    async function handleConnect() {
+    async function handleConnect(selectAccount = false) {
         if (busy) return;
         setError('');
         const finish = () => {
@@ -109,8 +119,14 @@ export function RuangBaik() {
         };
         setBusy('Menghubungkan MetaMask…');
         try {
-            const { provider, address } = await connectWallet({ selectAccount: true });
-            setWallet({ address, balance: formatEther(await provider.getBalance(address)) });
+            const { provider, address } = await connectWallet({ selectAccount });
+            let balance = '0';
+            try {
+                balance = formatEther(await provider.getBalance(address));
+            } catch {
+                balance = '0';
+            }
+            setWallet({ address, balance });
             finish();
             toast('Dompet terhubung ke Ethereum Sepolia.');
         }
@@ -281,7 +297,7 @@ export function RuangBaik() {
     {wallet && <div style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 40 }}><button className="button secondary" style={{ background: 'var(--paper)', boxShadow: '0 8px 28px #1a1e2420' }} onClick={() => open('profile')}><ShieldCheck size={16}/> {t('Daftarkan identitas wallet')}</button></div>}
     <footer className="footer grid-paper"><div className="container"><div className="footer-top"><div><span className="eyebrow">{t("SATU LANGKAHMU BERARTI")}</span><h2>{t("Jadi bagian dari")}<br /><span className="serif">{t("perubahan")}</span>{" " + t("baik.")}</h2></div><button className="round-cta" onClick={() => open('create')}>{t("Mulai")}<br />{t("kebaikan") + " "}<ArrowUpRight size={28}/><Flower /></button></div><div className="footer-main"><div className="footer-brand"><a href="#" aria-label={t("Kembali ke atas")}><Logo /></a><p>{t("Ruang bertemunya niat baik")}<br />{t("dan perubahan yang berarti.")}</p><span className="network"><i /> {t("Dibuat untuk kebaikan. Didukung Web3.")}</span></div><div><h4>{t("Jelajahi")}</h4><a href="#kampanye">{t("Semua kampanye")}</a><button onClick={() => open('create')}>{t("Mulai galang dana")}</button><button onClick={() => open('dashboard')}>{t("Aktivitas saya")}</button></div><div><h4>{t("Kenali RuangBaik")}</h4><a href="#tentang">{t("Tentang kami")}</a><a href="#cara-kerja">{t("Cara kerja")}</a><button onClick={() => open('guide')}>{t("Panduan & FAQ")}</button></div><div className="footer-note"><h4>{t("Teknologi untuk kebaikan.")}</h4><p>{t("Setiap dukungan tercatat.")}<br />{t("Setiap langkah bisa ditelusuri.")}</p><span className="footer-badge"><ShieldCheck size={15}/> Ethereum Sepolia Testnet</span></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {t('RuangBaik. Dibuat untuk perubahan.')}</span><div><button onClick={() => open('privacy')}>{t("Privasi")}</button><button onClick={() => open('terms')}>{t("Ketentuan")}</button><span>{t("Dibuat dengan sepenuh hati") + " "}<Heart size={12}/></span></div></div></div></footer>
     <AnimatePresence>{view && <Modal title={view === 'wallet' ? wallet ? t('Dompet kamu') : t('Mulai dengan dompetmu.') : view === 'profile' ? t('Daftarkan identitas wallet') : view === 'create' ? t('Mulai cerita kebaikanmu.') : view === 'dashboard' ? t('Aktivitas saya') : view === 'privacy' ? t('Privasi di RuangBaik') : view === 'terms' ? t('Ketentuan penggunaan') : t('Kebaikan, tanpa tanda tanya.')} onClose={close} wide={view === 'create' || view === 'dashboard'}>
-{view === 'wallet' && <div className="wallet-content">{wallet ? <><div className="wallet-avatar"><Wallet size={30}/></div><span className="pill">ETHEREUM SEPOLIA</span><h3 className="wallet-balance">{formatEth(wallet.balance)} <small>ETH</small></h3><button className="address-copy" onClick={() => navigator.clipboard.writeText(wallet.address).then(() => toast('Alamat dompet disalin.')).catch(() => setError(t('Alamat: ') + wallet.address))}>{shortAddress(wallet.address)} <Copy size={15}/></button><button className="button primary full" onClick={() => open('dashboard')}>{t("Lihat aktivitas saya") + " "}<Arrow /></button><button className="button secondary full" disabled={!!busy} onClick={() => handleConnect()}><Wallet size={17}/>{t("Ganti akun MetaMask")}</button><button className="button secondary full" disabled={!!busy} onClick={() => { setWallet(null); close(); toast('Dompet diputuskan dari website.'); }}>{t("Putuskan koneksi")}</button></> : <><div className="wallet-illustration"><Wallet size={40}/><Flower /></div><p>{t("Dompet adalah identitasmu. Hubungkan MetaMask untuk mendukung kampanye dan melihat perjalanan donasimu.")}</p><button className="button primary full" disabled={!!busy} onClick={() => handleConnect()}><Wallet size={18}/>{" " + t("Hubungkan MetaMask") + " "}<Arrow /></button><p className="fine-print">{t("MetaMask menggunakan jaringan Ethereum Sepolia. Siapkan ETH testnet untuk donasi dan biaya gas.")}</p><a className="small-link" href="https://metamask.io/download/" target="_blank" rel="noreferrer">{t("Belum punya MetaMask?") + " "}<ExternalLink size={12}/></a></>}{busy && <p className="busy-message"><LoaderCircle className="spin" size={16}/>{t(busy)}</p>}{error && <p className="error-message" role="alert">{t(error)}</p>}</div>}
+{view === 'wallet' && <div className="wallet-content">{wallet ? <><div className="wallet-avatar"><Wallet size={30}/></div><span className="pill">ETHEREUM SEPOLIA</span><h3 className="wallet-balance">{formatEth(wallet.balance)} <small>ETH</small></h3><button className="address-copy" onClick={() => navigator.clipboard.writeText(wallet.address).then(() => toast('Alamat dompet disalin.')).catch(() => setError(t('Alamat: ') + wallet.address))}>{shortAddress(wallet.address)} <Copy size={15}/></button><button className="button primary full" onClick={() => open('dashboard')}>{t("Lihat aktivitas saya") + " "}<Arrow /></button><button className="button secondary full" disabled={!!busy} onClick={() => handleConnect(true)}><Wallet size={17}/>{t("Ganti akun MetaMask")}</button><button className="button secondary full" disabled={!!busy} onClick={() => { setWallet(null); close(); toast('Dompet diputuskan dari website.'); }}>{t("Putuskan koneksi")}</button></> : <><div className="wallet-illustration"><Wallet size={40}/><Flower /></div><p>{t("Dompet adalah identitasmu. Hubungkan MetaMask untuk mendukung kampanye dan melihat perjalanan donasimu.")}</p><button className="button primary full" disabled={!!busy} onClick={() => handleConnect(false)}><Wallet size={18}/>{" " + t("Hubungkan MetaMask") + " "}<Arrow /></button><p className="fine-print">{t("MetaMask menggunakan jaringan Ethereum Sepolia. Siapkan ETH testnet untuk donasi dan biaya gas.")}</p><a className="small-link" href="https://metamask.io/download/" target="_blank" rel="noreferrer">{t("Belum punya MetaMask?") + " "}<ExternalLink size={12}/></a></>}{busy && <p className="busy-message"><LoaderCircle className="spin" size={16}/>{t(busy)}</p>}{error && <p className="error-message" role="alert">{t(error)}</p>}</div>}
       {view === 'profile' && <form className="campaign-form" onSubmit={e => { e.preventDefault(); saveProfile(new FormData(e.currentTarget)); }}><p className="form-intro">Nama ini tampil kepada publik sebagai identitas pemilik address. Tanda tangan MetaMask membuktikan kepemilikan wallet dan tidak memerlukan gas.</p><fieldset disabled={!!busy}><label>Address wallet<input value={wallet?.address || ''} readOnly/></label><label>Nama yayasan / komunitas<input name="name" required minLength={3} maxLength={100} placeholder="Contoh: Yayasan Tangerang Peduli"/></label><label>Keterangan singkat <span className="optional">opsional</span><textarea name="bio" maxLength={500} rows={4} placeholder="Bidang kegiatan atau informasi singkat yayasan"/></label><div className="policy-note"><ShieldCheck size={18}/><span>RuangBaik memverifikasi kepemilikan address, bukan legalitas atau kegiatan yayasan.</span></div><button className="button primary full" disabled={!!busy || !wallet} type="submit">{busy ? <LoaderCircle className="spin" size={17}/> : <ShieldCheck size={17}/>} {busy || 'Tandatangani dan daftarkan'}</button></fieldset>{error && <p role="alert" className="error-message">{error}</p>}</form>}
       {view === 'create' && <>{!wallet ? <div className="empty-state"><Wallet size={36}/><h3>{t("Setiap cerita dimulai dari satu koneksi.")}</h3><p>{t("Hubungkan dompet untuk membuat kampanye pertamamu.")}</p><button className="button primary" onClick={() => { setWalletReturn({ view: 'create' }); open('wallet'); }}>{t("Hubungkan wallet") + " "}<Arrow /></button></div> : !testnetReady && !pending ? <div className="empty-state"><ShieldCheck size={36}/><h3>{t('Koneksi Sepolia belum siap.')}</h3><p role="alert">{t(dataError || 'Memuat kampanye dari Sepolia…')}</p><button className="button secondary" onClick={() => refresh().catch(e => setDataError(friendlyError(e)))}>{t('Muat ulang')}</button></div> : <CampaignForm onSubmit={createCampaign} busy={busy} error={error} pending={pending} onRetry={async () => {
                         if (!pending)

@@ -1,5 +1,6 @@
-import { BrowserProvider, Contract, type Eip1193Provider } from 'ethers';
-import { walletAccount } from './wallet';
+import { BrowserProvider, Contract } from 'ethers';
+import { getMetaMaskProvider, walletAccount, type WalletProvider } from './wallet';
+export type { WalletProvider };
 export const SEPOLIA_ID = 11155111;
 export const CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || '';
 export const ABI = [
@@ -12,17 +13,18 @@ export const ABI = [
   'event DonationReceived(uint256 indexed campaignId, address indexed donor, uint256 amount, uint256 timestamp)',
   'event FundsWithdrawn(uint256 indexed campaignId, address indexed creator, uint256 amount, uint256 totalWithdrawn, uint256 timestamp)',
 ];
-export interface WalletProvider extends Eip1193Provider { on?: (event: string, handler: (...args: unknown[]) => void) => void; removeListener?: (event: string, handler: (...args: unknown[]) => void) => void; }
 declare global { interface Window { ethereum?: WalletProvider } }
 export async function connectWallet({ selectAccount = false }: { selectAccount?: boolean } = {}) {
-  if (!window.ethereum) throw new Error('MetaMask belum ditemukan. Instal ekstensi MetaMask atau buka melalui browser MetaMask.');
-  await walletAccount(window.ethereum, selectAccount);
-  const chain = await window.ethereum.request({ method: 'eth_chainId' });
-  if (chain !== '0xaa36a7') await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0xaa36a7' }] });
-  const provider = new BrowserProvider(window.ethereum);
-  const address = await walletAccount(window.ethereum);
+  const ethereum = await getMetaMaskProvider();
+  if (!ethereum) throw new Error('MetaMask belum ditemukan. Instal ekstensi MetaMask atau buka melalui browser MetaMask.');
+  const address = await walletAccount(ethereum, selectAccount);
+  const chain = await ethereum.request({ method: 'eth_chainId' });
+  if (String(chain).toLowerCase() !== '0xaa36a7') {
+    await ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0xaa36a7' }] });
+  }
+  const provider = new BrowserProvider(ethereum);
   const signer = await provider.getSigner(address);
-  return { provider, signer, address: await signer.getAddress() };
+  return { ethereum, provider, signer, address: await signer.getAddress() };
 }
 export async function writeContract(expectedAddress: string) {
   if (!CONTRACT_ADDRESS) throw new Error('Kontrak Sepolia belum dikonfigurasi. Isi NEXT_PUBLIC_CONTRACT_ADDRESS dengan alamat kontrak di Sepolia.');
