@@ -2,7 +2,7 @@ import { BrowserProvider, Contract } from 'ethers';
 import { getMetaMaskProvider, walletAccount, type WalletProvider } from './wallet';
 export type { WalletProvider };
 export const SEPOLIA_ID = 11155111;
-export const CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || '';
+export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS || '').trim();
 export const ABI = [
   'function campaignCount() view returns (uint256)',
   'function createCampaign(uint256 target, uint256 deadline) returns (uint256)',

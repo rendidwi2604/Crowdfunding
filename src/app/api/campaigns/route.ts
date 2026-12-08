@@ -45,8 +45,14 @@ export async function POST(request: Request) {
     }
     const { transactionHash, signature, metadata } = requestSchema.parse(JSON.parse(raw));
     const { provider } = await blockchain();
-    const receipt = await provider.getTransactionReceipt(transactionHash);
-    if (!receipt || receipt.status !== 1 || receipt.to?.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase()) return NextResponse.json({ error: 'Transaksi kontrak belum terkonfirmasi.' }, { status: 400 });
+    let receipt = await provider.getTransactionReceipt(transactionHash);
+    for (let attempt = 0; !receipt && attempt < 8; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      receipt = await provider.getTransactionReceipt(transactionHash);
+    }
+    if (!receipt) return NextResponse.json({ error: 'Transaksi belum terlihat di RPC Sepolia. Tunggu beberapa detik lalu klik "Simpan metadata".' }, { status: 503 });
+    if (receipt.status !== 1) return NextResponse.json({ error: 'Transaksi pembuatan kampanye gagal di blockchain.' }, { status: 400 });
+    if (receipt.to?.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase()) return NextResponse.json({ error: 'Transaksi ditujukan ke alamat kontrak yang berbeda dari konfigurasi aplikasi.' }, { status: 400 });
     const abi = new Interface(ABI);
     const event = receipt.logs.filter(l => l.address.toLowerCase() === CONTRACT_ADDRESS.toLowerCase()).map(l => { try { return abi.parseLog(l); } catch { return null; } }).find(l => l?.name === 'CampaignCreated');
     if (!event) return NextResponse.json({ error: 'Transaksi bukan pembuatan kampanye.' }, { status: 400 });
